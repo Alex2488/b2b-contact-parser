@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Демо парсингу B2B контактів | Агрошини Україна</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" />
+    <style>
+        .hero-gradient { background: linear-gradient(135deg, #065f46 0%, #0f766e 40%, #1e40af 100%); }
+        .quality-bar { height: 8px; border-radius: 4px; transition: width 1.5s ease-out; }
+    </style>
+</head>
+<body class="bg-base-200 min-h-screen">
+
+    <!-- Hero -->
+    <div class="hero-gradient text-white">
+        <div class="max-w-6xl mx-auto px-4 py-16 md:py-24">
+            <div data-aos="fade-down" data-aos-duration="600">
+                <div class="badge badge-warning badge-lg mb-4 font-semibold gap-2">
+                    <i class="ti ti-database text-lg"></i> Live Demo
+                </div>
+                <h1 class="text-3xl md:text-5xl font-bold leading-tight mb-4">
+                    Парсинг B2B контактів<br>
+                    <span class="text-emerald-300">Агрошини Україна</span>
+                </h1>
+                <p class="text-lg md:text-xl opacity-90 max-w-3xl mb-8">
+                    <span class="counter" data-target="{{ stats.total }}">0</span> контактів агрокомпаній зібрано з відкритих джерел за 5 хвилин.
+                    Реальні ОПР, верифіковані email і телефони.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-3" data-aos="fade-up" data-aos-delay="200">
+                <a href="/export.csv" class="btn btn-warning btn-lg gap-2">
+                    <i class="ti ti-file-spreadsheet text-xl"></i> Експорт CSV
+                </a>
+                <a href="/api/contacts" class="btn btn-outline btn-lg text-white border-white hover:bg-white hover:text-gray-900 gap-2">
+                    <i class="ti ti-code text-xl"></i> JSON API
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="max-w-6xl mx-auto px-4 -mt-10 mb-10 relative z-10" data-aos="fade-up" data-aos-duration="800">
+        <div class="stats stats-vertical md:stats-horizontal shadow-xl bg-base-100 w-full">
+            <div class="stat">
+                <div class="stat-figure text-primary"><i class="ti ti-users text-3xl"></i></div>
+                <div class="stat-title">Контактів</div>
+                <div class="stat-value text-primary counter" data-target="{{ stats.total }}">0</div>
+                <div class="stat-desc">агрокомпанії України</div>
+            </div>
+            <div class="stat">
+                <div class="stat-figure text-success"><i class="ti ti-chart-bar text-3xl"></i></div>
+                <div class="stat-title">Середня якість</div>
+                <div class="stat-value text-success counter" data-target="{{ stats.avg_quality }}">0</div>
+                <div class="stat-desc">з 100 балів</div>
+            </div>
+            <div class="stat">
+                <div class="stat-figure text-info"><i class="ti ti-world text-3xl"></i></div>
+                <div class="stat-title">Джерел</div>
+                <div class="stat-value text-info counter" data-target="{{ stats.unique_sources }}">0</div>
+                <div class="stat-desc">унікальних</div>
+            </div>
+            <div class="stat">
+                <div class="stat-figure text-warning"><i class="ti ti-mail text-3xl"></i></div>
+                <div class="stat-title">З email</div>
+                <div class="stat-value text-warning"><span class="counter" data-target="{{ stats.email_pct }}">0</span>%</div>
+                <div class="stat-desc">контактів</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="max-w-6xl mx-auto px-4 mb-10">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="card bg-base-100 shadow-xl" data-aos="fade-right">
+                <div class="card-body">
+                    <h3 class="card-title gap-2"><i class="ti ti-chart-donut-3 text-primary"></i> Якість контактів</h3>
+                    <div id="chart-quality"></div>
+                </div>
+            </div>
+            <div class="card bg-base-100 shadow-xl" data-aos="fade-left">
+                <div class="card-body">
+                    <h3 class="card-title gap-2"><i class="ti ti-map-pin text-info"></i> Контакти по регіонах</h3>
+                    <div id="chart-regions"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="max-w-6xl mx-auto px-4 mb-12" data-aos="fade-up">
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body p-3 md:p-6">
+                <h2 class="card-title text-2xl mb-4 gap-2">
+                    <i class="ti ti-address-book text-primary"></i> База контактів
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra">
+                        <thead>
+                            <tr class="text-xs uppercase tracking-wider">
+                                <th>Компанія</th>
+                                <th>Контакт</th>
+                                <th>Email</th>
+                                <th>Телефон</th>
+                                <th>Регіон</th>
+                                <th>Джерело</th>
+                                <th>Якість</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contacts-tbody">
+                            {% for c in contacts %}
+                            <tr data-aos="fade-up" data-aos-delay="{{ loop.index0 * 50 }}" data-aos-duration="400">
+                                <td>
+                                    <div class="flex items-center gap-2">
+                                        <div class="avatar placeholder">
+                                            <div class="bg-primary text-primary-content w-8 rounded-full">
+                                                <span class="text-xs">{{ c.name[:2] }}</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div class="font-bold">{{ c.name }}</div>
+                                            <div class="text-xs opacity-50"><i class="ti ti-world text-xs"></i> {{ c.website }} · {{ c.employees_count }} співр.</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="font-semibold">{{ c.contact_person }}</div>
+                                    <div class="text-xs opacity-50">{{ c.position }}</div>
+                                </td>
+                                <td><a class="link link-primary text-sm" href="mailto:{{ c.email }}"><i class="ti ti-mail text-xs"></i> {{ c.email }}</a></td>
+                                <td><span class="text-sm"><i class="ti ti-phone text-xs text-success"></i> {{ c.phone }}</span></td>
+                                <td><span class="badge badge-ghost badge-sm gap-1"><i class="ti ti-map-pin text-xs"></i> {{ c.region }}</span></td>
+                                <td>
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for src in c.source.split('+') %}
+                                        <span class="badge badge-outline badge-xs whitespace-nowrap">{{ src.strip() }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="flex items-center gap-2">
+                                        {% if c.quality_score >= 80 %}
+                                        <span class="badge badge-success font-bold">{{ c.quality_score }}</span>
+                                        {% elif c.quality_score >= 60 %}
+                                        <span class="badge badge-warning font-bold">{{ c.quality_score }}</span>
+                                        {% else %}
+                                        <span class="badge badge-error font-bold">{{ c.quality_score }}</span>
+                                        {% endif %}
+                                        <div class="w-16 bg-base-200 rounded-full overflow-hidden">
+                                            <div class="quality-bar {% if c.quality_score >= 80 %}bg-success{% elif c.quality_score >= 60 %}bg-warning{% else %}bg-error{% endif %}" style="width: 0%" data-width="{{ c.quality_score }}%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Parse -->
+    <div class="max-w-6xl mx-auto px-4 mb-12" data-aos="fade-up">
+        <div class="card bg-gradient-to-r from-primary/5 to-success/5 border-2 border-primary/20 shadow-xl">
+            <div class="card-body items-center text-center">
+                <h3 class="card-title text-xl gap-2 mb-2">
+                    <i class="ti ti-radar-2 text-primary text-2xl"></i>
+                    Live парсинг
+                </h3>
+                <p class="text-sm opacity-70 mb-4">Натисніть — парсер знайде новий контакт в реальному часі</p>
+                <div id="parse-log" class="hidden w-full max-w-2xl bg-neutral text-neutral-content rounded-xl p-4 mb-4 text-left font-mono text-sm max-h-64 overflow-y-auto">
+                    <div id="parse-steps"></div>
+                </div>
+                <button id="parse-btn" onclick="parseNext()" class="btn btn-primary btn-lg gap-2">
+                    <i class="ti ti-spider text-xl btn-icon"></i>
+                    <span class="btn-label">Спарсити ще контакт</span>
+                    <span class="badge badge-warning btn-remaining">{{ remaining }}</span>
+                </button>
+                <div id="parse-done" class="hidden alert alert-success mt-4 text-left">
+                    <i class="ti ti-circle-check text-xl"></i>
+                    <div>
+                        <div class="font-bold">Парсер працює!</div>
+                        <div class="text-sm">Це демо — один контакт. Замовте повний збір 100+ контактів під вашу нішу.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- How it works -->
+    <div class="max-w-6xl mx-auto px-4 mb-12">
+        <h2 class="text-3xl font-bold text-center mb-8" data-aos="fade-up">Як це працює</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="card bg-base-100 shadow-lg hover:shadow-2xl transition-shadow" data-aos="fade-up" data-aos-delay="0">
+                <div class="card-body items-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                        <i class="ti ti-spider text-3xl text-primary"></i>
+                    </div>
+                    <h3 class="card-title">Збір даних</h3>
+                    <p class="text-sm opacity-70">LinkedIn Sales Navigator, YouControl, Opendatabot, Clutch, офіційні сайти — комбінуємо джерела.</p>
+                </div>
+            </div>
+            <div class="card bg-base-100 shadow-lg hover:shadow-2xl transition-shadow" data-aos="fade-up" data-aos-delay="150">
+                <div class="card-body items-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-success/10 flex items-center justify-center mb-2">
+                        <i class="ti ti-shield-check text-3xl text-success"></i>
+                    </div>
+                    <h3 class="card-title">Верифікація</h3>
+                    <p class="text-sm opacity-70">Email через MX-валідацію, телефони — вибіркові дзвінки. Кожен контакт з датою перевірки.</p>
+                </div>
+            </div>
+            <div class="card bg-base-100 shadow-lg hover:shadow-2xl transition-shadow" data-aos="fade-up" data-aos-delay="300">
+                <div class="card-body items-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-info/10 flex items-center justify-center mb-2">
+                        <i class="ti ti-file-export text-3xl text-info"></i>
+                    </div>
+                    <h3 class="card-title">Структуризація</h3>
+                    <p class="text-sm opacity-70">CSV / JSON / Excel. ОПР, посада, регіон, кількість співробітників, оцінка якості.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer footer-center bg-neutral text-neutral-content p-10">
+        <aside>
+            <p class="font-bold text-lg">Це демо на {{ stats.total }} контактів.</p>
+            <p class="opacity-80">Замовте повний парсинг 100+ контактів — ціна узгоджується індивідуально.</p>
+            <p class="text-xs opacity-60 mt-2">Розроблено командою DevRoy</p>
+        </aside>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+    <script>
+        AOS.init({ once: true });
+
+        // Counters
+        document.querySelectorAll('.counter').forEach(el => {
+            anime({ targets: el, innerHTML: [0, parseInt(el.dataset.target)], round: 1, easing: 'easeOutExpo', duration: 2000, delay: 500 });
+        });
+
+        // Quality bars
+        setTimeout(() => {
+            document.querySelectorAll('.quality-bar').forEach(bar => { bar.style.width = bar.dataset.width; });
+        }, 800);
+
+        // Charts data from Jinja
+        var qualityScores = [{% for c in contacts %}{{ c.quality_score }}{% if not loop.last %},{% endif %}{% endfor %}];
+        var regionNames = [{% for c in contacts %}"{{ c.region }}"{% if not loop.last %},{% endif %}{% endfor %}];
+
+        // Quality donut
+        new ApexCharts(document.querySelector("#chart-quality"), {
+            chart: { type: 'donut', height: 280 },
+            series: [
+                qualityScores.filter(q => q >= 80).length,
+                qualityScores.filter(q => q >= 60 && q < 80).length,
+                qualityScores.filter(q => q < 60).length
+            ],
+            labels: ['Високий (80+)', 'Середній (60-79)', 'Низький (<60)'],
+            colors: ['#22c55e', '#eab308', '#ef4444'],
+            plotOptions: { pie: { donut: { size: '65%', labels: { show: true, total: { show: true, label: 'Всього', formatter: () => '{{ stats.total }}' } } } } },
+            legend: { position: 'bottom' },
+        }).render();
+
+        // Regions bar
+        var regionMap = {};
+        regionNames.forEach(r => { regionMap[r] = (regionMap[r] || 0) + 1; });
+        var regions = Object.entries(regionMap).sort((a, b) => b[1] - a[1]);
+        new ApexCharts(document.querySelector("#chart-regions"), {
+            chart: { type: 'bar', height: 280 },
+            series: [{ name: 'Контактів', data: regions.map(r => r[1]) }],
+            xaxis: { categories: regions.map(r => r[0].replace(' обл.', '')) },
+            colors: ['#0ea5e9'],
+            plotOptions: { bar: { borderRadius: 6, horizontal: true } },
+            dataLabels: { enabled: true },
+        }).render();
+
+        // Live parse
+        var _remaining = {{ remaining }};
+
+        function _updateBtn(loading) {
+            var btn = document.getElementById('parse-btn');
+            if (loading) {
+                btn.disabled = true;
+                btn.querySelector('.btn-label').textContent = 'Парсинг...';
+                btn.querySelector('.btn-icon').className = 'loading loading-spinner';
+            } else {
+                btn.disabled = false;
+                btn.querySelector('.btn-label').textContent = 'Спарсити ще контакт';
+                btn.querySelector('.btn-icon').className = 'ti ti-spider text-xl';
+            }
+            btn.querySelector('.btn-remaining').textContent = _remaining;
+        }
+
+        async function parseNext() {
+            var btn = document.getElementById('parse-btn');
+            var log = document.getElementById('parse-log');
+            var steps = document.getElementById('parse-steps');
+
+            _updateBtn(true);
+            log.classList.remove('hidden');
+            steps.innerHTML = '';
+
+            try {
+                var resp = await fetch('/api/parse-next');
+                var reader = resp.body.getReader();
+                var decoder = new TextDecoder();
+                var buffer = '';
+
+                while (true) {
+                    var chunk = await reader.read();
+                    if (chunk.done) break;
+                    buffer += decoder.decode(chunk.value, {stream: true});
+                    var lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (var i = 0; i < lines.length; i++) {
+                        if (!lines[i].trim()) continue;
+                        var data = JSON.parse(lines[i]);
+
+                        if (data.type === 'step') {
+                            var el = document.createElement('div');
+                            el.className = 'flex items-center gap-2 py-1';
+                            el.style.opacity = '0';
+                            el.innerHTML = '<span class="loading loading-dots loading-xs text-primary step-loader"></span> <span>' + data.text + '</span>';
+                            steps.appendChild(el);
+                            anime({targets: el, opacity: [0, 1], translateX: [-20, 0], duration: 400, easing: 'easeOutCubic'});
+                            log.scrollTop = log.scrollHeight;
+                        }
+
+                        if (data.type === 'result') {
+                            var c = data.contact;
+                            steps.querySelectorAll('.step-loader').forEach(function(l) { l.className = 'ti ti-check text-success'; });
+
+                            var ok = document.createElement('div');
+                            ok.className = 'flex items-center gap-2 py-2 mt-2 font-bold text-success border-t border-neutral-content/20';
+                            ok.innerHTML = '<i class="ti ti-circle-check text-lg"></i> Знайдено: ' + c.name + ' → ' + c.contact_person;
+                            steps.appendChild(ok);
+                            anime({targets: ok, opacity: [0, 1], duration: 600});
+
+                            var q = c.quality_score;
+                            var qClass = q >= 80 ? 'success' : q >= 60 ? 'warning' : 'error';
+                            var sources = c.source.split('+').map(function(s) { return '<span class="badge badge-outline badge-xs whitespace-nowrap">' + s.trim() + '</span>'; }).join(' ');
+
+                            var row = document.createElement('tr');
+                            row.style.opacity = '0';
+                            row.innerHTML =
+                                '<td><div class="flex items-center gap-2"><div class="avatar placeholder"><div class="bg-success text-success-content w-8 rounded-full"><span class="text-xs">' + c.name.slice(0,2) + '</span></div></div><div><div class="font-bold">' + c.name + ' <span class="badge badge-success badge-xs">NEW</span></div><div class="text-xs opacity-50"><i class="ti ti-world text-xs"></i> ' + c.website + ' · ' + c.employees_count + ' співр.</div></div></div></td>' +
+                                '<td><div class="font-semibold">' + c.contact_person + '</div><div class="text-xs opacity-50">' + c.position + '</div></td>' +
+                                '<td><a class="link link-primary text-sm" href="mailto:' + c.email + '"><i class="ti ti-mail text-xs"></i> ' + c.email + '</a></td>' +
+                                '<td><span class="text-sm"><i class="ti ti-phone text-xs text-success"></i> ' + c.phone + '</span></td>' +
+                                '<td><span class="badge badge-ghost badge-sm gap-1"><i class="ti ti-map-pin text-xs"></i> ' + c.region + '</span></td>' +
+                                '<td><div class="flex flex-wrap gap-1">' + sources + '</div></td>' +
+                                '<td><span class="badge badge-' + qClass + ' font-bold">' + q + '</span></td>';
+
+                            var tbody = document.getElementById('contacts-tbody');
+                            tbody.insertBefore(row, tbody.firstChild);
+                            anime({targets: row, opacity: [0, 1], backgroundColor: ['rgba(34,197,94,0.15)', 'rgba(0,0,0,0)'], duration: 2000, easing: 'easeOutCubic'});
+
+                            _remaining = c.remaining;
+                            btn.classList.add('hidden');
+                            document.getElementById('parse-done').classList.remove('hidden');
+                        }
+                    }
+                }
+            } catch (e) {
+                steps.innerHTML += '<div class="text-error py-1"><i class="ti ti-alert-triangle"></i> ' + e.message + '</div>';
+            }
+
+            _updateBtn(false);
+        }
+    </script>
+</body>
+</html>
